@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ballistic - Engine Access</title>
+    
+    <!-- Google Identity Services -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: { 
+                extend: { colors: { brand: { green: '#4ade80', dark: '#0a0f1a' } } } 
+            }
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    
+    <style>
+        body { background-color: #0a0f1a; color: white; font-family: 'Inter', sans-serif; overflow-x: hidden; }
+        .input-focus:focus { box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.3); border-color: #4ade80; }
+        .toggle-slider { transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+    </style>
+</head>
+<body class="flex min-h-screen">
+
+    <!-- Left Side: Branding -->
+    <div class="hidden lg:flex lg:w-1/2 bg-slate-900 relative p-12 flex-col justify-center overflow-hidden">
+        <div class="absolute inset-0 bg-gradient-to-br from-[#0a0f1a] to-slate-900 z-0"></div>
+        <div class="absolute -bottom-32 -left-32 w-[600px] h-[600px] bg-brand-green/10 rounded-full blur-[100px]"></div>
+        
+        <div class="relative z-10 max-w-lg">
+            <a href="home.html" class="text-brand-green font-bold text-xl mb-24 inline-flex items-center hover:text-white transition">
+                <i class="fas fa-arrow-left mr-2"></i> BALLISTIC
+            </a>
+            <h1 class="text-6xl font-extrabold leading-tight mb-6 mt-12">
+                Secure.<br>Analytical.<br>Empowering.
+            </h1>
+            <p class="text-slate-400 text-lg leading-relaxed">
+                Log in to track impact, analyze pressure models, and build physical interaction metrics.
+            </p>
+        </div>
+    </div>
+
+    <!-- Right Side: Login Form -->
+    <div class="w-full lg:w-1/2 flex items-center justify-center p-8 relative z-10 bg-[#0a0f1a]">
+        <div class="w-full max-w-md bg-slate-900/50 p-10 rounded-3xl border border-slate-800 shadow-2xl">
+            
+            <div class="mb-8">
+                <h2 class="text-3xl font-extrabold mb-2">Welcome Back 👋</h2>
+                <p class="text-slate-400 font-medium text-sm">Please enter your credentials.</p>
+            </div>
+
+            <!-- Role Toggle -->
+            <div class="flex bg-slate-800 rounded-lg p-1 mb-8 relative">
+                <div id="slider" class="absolute top-1 left-1 w-[calc(50%-4px)] h-[calc(100%-8px)] bg-brand-green rounded-md toggle-slider z-0"></div>
+                <button id="analystBtn" class="w-1/2 relative z-10 text-black font-bold py-2 rounded-md text-sm transition-colors" onclick="setRole('analyst')">Analyst</button>
+                <button id="coachBtn" class="w-1/2 relative z-10 text-slate-400 font-bold py-2 rounded-md text-sm transition-colors hover:text-white" onclick="setRole('coach')">Coach</button>
+            </div>
+
+            <!-- Standard Form (Adapted for your API logic reference) -->
+            <form id="loginForm" class="space-y-5">
+                <div>
+                    <label id="idLabel" class="block text-xs font-semibold text-slate-400 mb-2 uppercase tracking-wide">Analyst Email</label>
+                    <div class="relative">
+                        <input type="email" id="emailInput" placeholder="Email Address" class="w-full bg-slate-900 border border-slate-700 rounded-lg py-3 px-4 pl-10 text-white input-focus outline-none transition" required>
+                        <i class="fas fa-user absolute left-3.5 top-4 text-slate-500"></i>
+                    </div>
+                </div>
+                
+                <div>
+                    <div class="flex justify-between mb-2">
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wide">Password</label>
+                        <a href="#" class="text-xs text-brand-green hover:underline">Forgot?</a>
+                    </div>
+                    <div class="relative">
+                        <input type="password" id="passwordInput" placeholder="••••••••" class="w-full bg-slate-900 border border-slate-700 rounded-lg py-3 px-4 pl-10 text-white input-focus outline-none transition" required>
+                        <i class="fas fa-lock absolute left-3.5 top-4 text-slate-500"></i>
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full bg-brand-green text-black font-bold py-3.5 rounded-lg hover:bg-emerald-400 transition mt-2 flex justify-center items-center">
+                    Enter the Hub <i class="fas fa-arrow-right ml-2"></i>
+                </button>
+                <p id="statusMsg" class="hidden mt-4 text-center text-sm font-bold"></p>
+            </form>
+
+            <div class="relative my-8">
+                <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-700"></div></div>
+                <div class="relative bg-slate-900/50 backdrop-blur-sm px-4 text-xs font-bold uppercase text-slate-500 w-fit mx-auto">
+                    Single Sign-On
+                </div>
+            </div>
+
+            <!-- Google OAuth Button -->
+            <button type="button" id="googleLoginBtn" class="w-full bg-white text-black font-semibold py-3.5 rounded-lg flex items-center justify-center hover:bg-gray-200 transition">
+                <img src="https://www.svgrepo.com/show/355037/google.svg" width="20" class="mr-3" alt="Google">
+                <span id="googleBtnText">Continue with Google</span>
+            </button>
+
+        </div>
+    </div>
+
+    <!-- JS Logic specific to this file -->
+    <script>
+        // 1. Role State Management
+        let currentRole = localStorage.getItem('selectedRole') || "analyst"; 
+        
+        const slider = document.getElementById("slider");
+        const analystBtn = document.getElementById("analystBtn");
+        const coachBtn = document.getElementById("coachBtn");
+        const idLabel = document.getElementById("idLabel");
+
+        function setRole(role) {
+            currentRole = role;
+            slider.style.transform = role === "coach" ? "translateX(100%)" : "translateX(0)";
+            idLabel.textContent = role === "coach" ? "Coach ID / Email" : "Analyst Email";
+            
+            if(role === "coach") {
+                coachBtn.classList.replace('text-slate-400', 'text-black');
+                analystBtn.classList.replace('text-black', 'text-slate-400');
+            } else {
+                analystBtn.classList.replace('text-slate-400', 'text-black');
+                coachBtn.classList.replace('text-black', 'text-slate-400');
+            }
+        }
+        
+        // Initialize toggle on load
+        setRole(currentRole);
+
+        // 2. Local Login API Handling
+        const form = document.getElementById("loginForm");
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const btn = e.target.querySelector('button[type="submit"]');
+            const originalText = btn.innerHTML;
+            const statusMsg = document.getElementById("statusMsg");
+            const email = document.getElementById("emailInput").value;
+            const password = document.getElementById("passwordInput").value;
+            
+            btn.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-2"></i> Validating...';
+            btn.disabled = true;
+            statusMsg.classList.add("hidden");
+            
+            try {
+                // Using the exact API logic from your provided reference
+                const response = await fetch('http://127.0.0.1:5002/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password, role: currentRole })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    statusMsg.innerText = "Success! Redirecting...";
+                    statusMsg.className = "mt-4 text-center text-sm font-bold text-brand-green block";
+                    setTimeout(() => window.location.href = 'dashboard.html', 800);
+                } else {
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                    statusMsg.innerText = data.error || "Login Failed";
+                    statusMsg.className = "mt-4 text-center text-sm font-bold text-red-500 block";
+                }
+            } catch (err) {
+                console.error(err);
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+                statusMsg.innerText = "Server error. Is the backend running?";
+                statusMsg.className = "mt-4 text-center text-sm font-bold text-red-500 block";
+            }
+        });
+
+        // 3. Google OAuth Setup (Using your provided functional logic)
+        const CLIENT_ID = '1027202675528-r4rrndpsd7ph9pf6gpj5lbo8gf1sklt5.apps.googleusercontent.com';
+        let tokenClient;
+
+        window.onload = function() {
+            if(window.google) {
+                tokenClient = google.accounts.oauth2.initTokenClient({
+                    client_id: CLIENT_ID,
+                    scope: 'https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email',
+                    callback: async (resp) => {
+                        if (resp.access_token) {
+                            await fetchUser(resp.access_token);
+                        }
+                    },
+                });
+            } else {
+                console.warn("Google Identity Services script not loaded.");
+            }
+        };
+
+        document.getElementById("googleLoginBtn").addEventListener("click", (e) => {
+            e.preventDefault();
+            if (!tokenClient) return alert("Google Service is still loading or failed to load...");
+            tokenClient.requestAccessToken();
+        });
+
+        async function fetchUser(token) {
+            const btnText = document.getElementById('googleBtnText');
+            btnText.innerText = "Verifying Identity...";
+            
+            try {
+                const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const user = await res.json();
+                
+                // Show success UI
+                const statusMsg = document.getElementById("statusMsg");
+                statusMsg.innerText = `Welcome, ${user.name}! Connecting...`;
+                statusMsg.className = "mt-4 text-center text-sm font-bold text-brand-green block";
+                
+                // Redirect based on selected toggle role
+                setTimeout(() => {
+                    window.location.href = currentRole === "analyst" ? 'analyst_dashboard.html' : 'coach_dashboard.html';
+                }, 1000);
+
+            } catch (e) {
+                console.error(e);
+                alert("Google Authentication failed.");
+                btnText.innerText = "Continue with Google";
+            }
+        }
+    </script>
+</body>
+</html>
