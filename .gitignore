@@ -35,3 +35,5 @@ data/football/
 # OS
 .DS_Store
 Thumbs.db
+_archive/
+data/*.pkl
